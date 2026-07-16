@@ -1,53 +1,77 @@
 import SwiftUI
 
+struct HapticOnTouch: ViewModifier {
+    @State var isDragging: Bool = false
+
+    func body(content: Content) -> some View {
+        content
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { _ in
+                        if !isDragging {
+                            let impactLight = UIImpactFeedbackGenerator(style: .medium)
+                            impactLight.impactOccurred()
+                        }
+
+                        isDragging = true
+                    }
+                    .onEnded { _ in
+                        isDragging = false
+                    }
+            )
+    }
+}
+
+extension View {
+    func hapticOnTouch() -> some View {
+        modifier(HapticOnTouch())
+    }
+}
+
 struct KeypadView: View {
     @ObservedObject var model: InputModel
 
-    private let buttons: [String: String] = [
-        "1": "1",
-        "2": "2",
-        "3": "3",
-        "4": "4",
-        "5": "5",
-        "6": "6",
-        "7": "7",
-        "8": "8",
-        "9": "9",
-        "0": "0",
-        "C": "[CLEAR]",
-        ".": ".",
-        "(": "(",
-        ")": ")",
-        "[DELETE]": "[BACKSPACE]"
-    ]
+    @ViewBuilder
+    private func label(for key: String) -> some View {
+        switch key {
+            case "[BACKSPACE]": Image(systemName: "delete.left")
+            case "[CLEAR]":     Text("C")
+            case "*":           Image(systemName: "multiply")
+            case "/":           Image(systemName: "divide")
+            default:            Text(key)
+        }
+    }
+
+    private func backgroundColor(for key: String) -> Color {
+        switch key {
+            case "+", "-", "*", "/", "=": return Color.blue
+            case "[CLEAR]", "(", ")":     return Color(.systemGray2)
+            default:                      return Color(.systemGray6)
+        }
+    }
 
     private let layout: [[String]] = [
-        ["C", "(", ")"],
-        ["7", "8", "9"],
-        ["4", "5", "6"],
-        ["1", "2", "3"],
-        ["0", ".", "[DELETE]"]
+        ["[CLEAR]", "(", ")", "/"],
+        ["7", "8", "9", "*"],
+        ["4", "5", "6", "-"],
+        ["1", "2", "3", "+"],
+        ["0", ".", "[BACKSPACE]", "="]
     ]
 
     var body: some View {
         VStack {
             ForEach(layout, id: \.self) { row in 
                 HStack {
-                    ForEach(row, id: \.self) { display in
-                        Button(action: {model.doPress(buttons[display] ?? display)}){
-                            switch display {
-                                case "[DELETE]":
-                                    Image(systemName: "delete.left")
-                                    .frame(width: 80, height: 80)
-                                default:
-                                    Text(display)
-                                    .frame(width: 80, height: 80)
-                            }
+                    ForEach(row, id: \.self) { identifier in
+                        Button(action: {model.doPress(identifier)}){
+                            label(for: identifier)
+                            .frame(width: 80, height: 80)
                         }
                         .font(.title)
-                        .background(Color(.systemGray4))
+                        .background(backgroundColor(for: identifier))
                         .cornerRadius(80)
                         .foregroundColor(Color.white)
+                        .hapticOnTouch()
                     }
                 }
             }
